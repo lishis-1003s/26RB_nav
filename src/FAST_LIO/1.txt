@@ -1,0 +1,31 @@
+   
+    
+    
+static geometry_msgs::msg::TransformStamped livox_to_base_link_transform;
+static bool transform_acquired = false; 
+if (!transform_acquired) {
+ try {
+livox_to_base_link_transform = tf_buffer_->lookupTransform("livox_frame", "base_link", odomAftMapped.header.stamp);
+transform_acquired = true;} 
+catch (tf2::TransformException &ex) {
+RCLCPP_ERROR(logger_, "Failed to lookup transform from base_link to livox_frame: %s", ex.what());
+return;}
+}
+    tf2::Transform t_odom_to_livox_frame;
+    tf2::fromMsg(odomAftMapped.pose.pose, tf_odom_to_livox_frame);
+    tf2::Transform tf_livox_frame_to_base_link;
+    tf2::fromMsg(livox_to_base_link_transform.transform, tf_livox_frame_to_base_link);
+    tf2::Transform tf_lidar_odom_to_base_link_FULL =
+    tf_odom_to_livox_frame * tf_livox_frame_to_base_link;
+    tf2::Vector3 translation_corrected = tf_lidar_odom_to_base_link_FULL.getOrigin();
+    tf2::Quaternion zero_rotation;
+    zero_rotation.setRPY(0, 0, 0); 
+    geometry_msgs::msg::TransformStamped transform_stamped;
+    transform_stamped.header.stamp = odomAftMapped.header.stamp;
+    transform_stamped.header.frame_id = "odom"; 
+    transform_stamped.child_frame_id = "base_link";
+    transform_stamped.transform.translation.x = translation_corrected.x();
+    transform_stamped.transform.translation.y = translation_corrected.y();
+    transform_stamped.transform.translation.z = translation_corrected.z();tf2::toMsg(zero_rotation, transform_stamped.transform.rotation);
+    tf_br->sendTransform(transform_stamped);
+    

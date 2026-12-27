@@ -1,0 +1,23 @@
+单独launch 需要改参数
+source install/setup.bash
+ros2 launch livox_ros_driver2 msg_MID360_launch.py 
+ros2 launch robot_description robot_description_launch.py
+ros2 launch fast_lio mapping.launch.py 
+ros2 launch loam_interface loam_interface_launch.py
+ros2 launch terrain_analysis terrain_analysis.launch 
+ros2 launch terrain_analysis_ext terrain_analysis_ext.launch 
+ros2 launch pointcloud_to_laserscan sample_pointcloud_to_laserscan_launch.py 
+ros2 launch slam_toolbox online_async_launch.py 
+
+ros2 launch bringup_launch bringup_launch.py
+
+nano ~/slam_diagnostic.sh
+
+# 赋予执行权限（只需第一次运行）
+chmod +x slam_diagnostic.sh
+
+# 直接执行
+./slam_diagnostic.sh
+
+ros2 run pointcloud_to_laserscan pointcloud_to_laserscan_node \
+  --ros-args -p qos_overrides.scan.publisher.reliability:=best_effort 动态改qos

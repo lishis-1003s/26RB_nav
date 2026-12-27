@@ -1,0 +1,223 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<root BTCPP_format="4" main_tree_to_execute="SentinelDecisionTree">
+  <BehaviorTree ID="checkangel_tonav">
+  <Parallel failure_count="1" success_count="1">
+    
+    <KeepRunningUntilFailure>
+      <ReactiveFallback name="ChassisStateController">
+        <ReactiveSequence name="ZoneLogic">
+          <IsInPosition name="checkA"  p1="0.0,-3.0,0.0,0.0,0.0,0.0,0.0"
+                        p2="0.0,-7.0,0.0,0.0,0.0,0.0,0.0"
+                        p3="6.3,-7.0,0.0,0.0,0.0,0.0,0.0"
+                        p4="6.3,-3.0,0.0,0.0,0.0,0.0,0.0">
+            <ChassisTypePublisher chassis_cmd="4"/>
+          </IsInPosition>
+        </ReactiveSequence>
+        <ChassisTypePublisher chassis_cmd="{chassis_mode_val}"/>
+      </ReactiveFallback>
+    </KeepRunningUntilFailure>
+
+    <Nav2Pose goal="{target_pose}"/>
+    
+  </Parallel>
+</BehaviorTree>
+
+  <BehaviorTree ID="SentinelDecisionTree">
+    <ReactiveSequence>
+      <Topics2Blackboard target_armor_id="{target_armor_id}"
+                             tracking="{tracking}"
+                             bullet_remaining_17mm="{bullet_remaining_17mm}"
+                             outpost_flag="{outpost_flag}"
+                             blue_outpost_hp="{blue_outpost_hp}"
+                             armor_id="{armor_id}"
+                             target_position="{target_position}"
+                             blue_base_hp="{blue_base_hp}"
+                             stage_remain_time="{stage_remain_time}"
+                             game_progress="{game_progress}"
+                             current_hp="{current_hp}"
+                             is_supplying="{is_supplying}"
+                             hero_trapezoid_flag="{hero_trapezoid_flag}"
+                             engineer_protection_flag="{engineer_protection_flag}"
+                             defensive_flag="{defensive_flag}"
+                             fortress_flag="{fortress_flag}"
+                             can_flag="{can_flag}"
+                             can2can_flag="{can2can_flag}"
+                             fight_flag="{fight_flag}"
+                             />
+
+
+      <!-- <ReactiveFallback > -->
+       <ReactiveFallback _while="game_progress==4">
+       
+                 
+              
+        <ChassisTypePublisher chassis_cmd="3" _while="current_hp == 0"/>
+<!-- <补给> -->
+        <SequenceWithMemory name="SupplyLock">
+          <ScriptCondition code="(current_hp &gt; 0 &amp;&amp; current_hp &lt; 185)||(bullet_remaining_17mm &lt; 35 ) || (is_supplying == true)"/>
+          
+          <Script code="is_supplying := true; chassis_mode_val := 2" />
+          
+          <Sequence>
+            <SubTree ID="checkangel_tonav" 
+                     target_pose="-1.48,-4.25,0.0,0.0,0.0,0.0,0.0" 
+                     chassis_mode_val="{chassis_mode_val}" 
+                     _shared_blackboard="true"/>
+            
+            <RetryUntilSuccessful num_attempts="10000">
+              <Sequence>
+                <ScriptCondition code="current_hp &gt; 385"/>
+                <Script code="is_supplying := false" />
+              </Sequence>
+            </RetryUntilSuccessful>
+          </Sequence>
+        </SequenceWithMemory>
+<!-- <下前哨> -->
+        <ReactiveSequence name="outputfight" _while="outpost_flag ==0 &amp;&amp; is_supplying == false">
+       
+        <Script code= "chassis_mode_val := 1" />
+       
+        <SubTree ID="checkangel_tonav" 
+                target_pose="6.6,4.63,0.0,0.0,0.0,0.0,0.0" 
+                chassis_mode_val="{chassis_mode_val}" 
+                _shared_blackboard="true"/>
+       </ReactiveSequence>
+
+        
+<!-- <fight==1 > -->
+
+<!--          
+    <ReactiveSequence _while="outpost_flag ==1 &amp;&amp; is_supplying == false &amp;&amp; fight_flag ==1">
+        
+        <Inverter>
+          <Fallback>
+           <IsInPosition name="checkA"  p1="0.0,-2.0,0.0,0.0,0.0,0.0,0.0"
+                        p2="0.0,-7.0,0.0,0.0,0.0,0.0,0.0"
+                        p3="10.0,-7.0,0.0,0.0,0.0,0.0,0.0"
+                        p4="10.0,-2.0,0.0,0.0,0.0,0.0,0.0">
+                        
+          <AlwaysSuccess></AlwaysSuccess>
+          </IsInPosition>
+          </Fallback>
+        </Inverter>
+
+        <Sequence>
+             <Script code= " posture_cmd := 0 ; decision_flag:=4" />
+        </Sequence>
+        
+    </ReactiveSequence> -->
+
+
+    <!-- <ReactiveSequence _while="fight_flag == 1 &amp;&amp; outpost_flag ==0 &amp;&amp; is_supplying == false">
+    <Inverter>
+        <Fallback>
+            <IsInPosition name="checkA"  p1="0.0,-2.0,0.0,0.0,0.0,0.0,0.0"
+                        p2="0.0,-7.0,0.0,0.0,0.0,0.0,0.0"
+                        p3="10.0,-7.0,0.0,0.0,0.0,0.0,0.0"
+                        p4="10.0,-2.0,0.0,0.0,0.0,0.0,0.0">
+                        <AlwaysSuccess/>
+          </IsInPosition>
+        </Fallback>
+    </Inverter>
+
+    <Sequence>
+      <PostureSwitchingPublisher posture_cmd="0" decision_flag="4"/>
+    </Sequence>
+    
+</ReactiveSequence> -->
+
+
+<!-- <high巡逻> -->
+        <Sequence name="DefaultPatrol" _while="can_flag == 1 &amp;&amp; outpost_flag ==1 &amp;&amp; is_supplying == false">
+        <Script code="chassis_mode_val := 3" />
+        <!-- <Script code= " posture_cmd := 0 ; decision_flag:=2" /> -->
+        
+        <SubTree ID="checkangel_tonav" 
+                target_pose="9.26,5.6,0.0,0.0,0.0,0.0,0.0" 
+                chassis_mode_val="{chassis_mode_val}" 
+                _shared_blackboard="true"/>
+        
+        
+
+        <SubTree ID="checkangel_tonav" 
+                target_pose="7.63,3.7,0.0,0.0,0.0,0.0,0.0" 
+                chassis_mode_val="{chassis_mode_val}" 
+                _shared_blackboard="true"/>
+
+        
+      </Sequence>
+<!-- <down巡逻> -->
+      <Sequence name="downPatrol" _while="can_flag == 0 &amp;&amp; outpost_flag ==1 &amp;&amp; is_supplying == false &amp;&amp; fortress_flag == 1 ">
+        <Script code="chassis_mode_val := 2" />
+        <!-- <Script code= " posture_cmd := 0 ; decision_flag:=3" /> -->
+        
+        <SubTree ID="checkangel_tonav" 
+                target_pose="6.0,3.88,0.0,0.0,0.0,0.0,0.0" 
+                chassis_mode_val="{chassis_mode_val}" 
+                _shared_blackboard="true"/>
+        
+        
+        <SubTree ID="checkangel_tonav" 
+                target_pose="3.0,1.0,0.0,0.0,0.0,0.0,0.0" 
+                chassis_mode_val="{chassis_mode_val}" 
+                _shared_blackboard="true"/>
+
+      
+
+         <SubTree ID="checkangel_tonav" 
+                target_pose="4.71,-1.32,0.0,0.0,0.0,0.0,0.0" 
+                chassis_mode_val="{chassis_mode_val}" 
+                _shared_blackboard="true"/>
+
+        
+      </Sequence>
+<!-- <堡垒> -->
+      <ReactiveSequence name="fortressPatrol" _while="can_flag == 0 &amp;&amp; outpost_flag ==1 &amp;&amp; is_supplying == false &amp;&amp; fortress_flag == 0 ">
+        <Script code="chassis_mode_val := 2" />
+        <!-- <Script code= " posture_cmd := 0 ; decision_flag:=5" />
+         -->
+        <SubTree ID="checkangel_tonav" 
+                target_pose="3.0,0.5,0.0,0.0,0.0,0.0,0.0" 
+                chassis_mode_val="{chassis_mode_val}" 
+                _shared_blackboard="true"/>
+        
+       
+      </ReactiveSequence>
+
+      </ReactiveFallback>
+    </ReactiveSequence>
+  </BehaviorTree>
+
+  <TreeNodesModel>
+    <Action ID="Attack">
+      <output_port name="attack_pose" type="geometry_msgs::msg::PoseStamped_&lt;std::allocator&lt;void&gt; &gt;"/>
+      <input_port name="target_position" type="geometry_msgs::msg::PoseStamped_&lt;std::allocator&lt;void&gt; &gt;"/>
+    </Action>
+    <Action ID="ChassisTypePublisher">
+      <input_port name="chassis_cmd" type="signed char"/>
+    </Action>
+    <Decorator ID="IsInPosition">
+      <input_port name="p1" type="geometry_msgs::msg::PoseStamped_&lt;std::allocator&lt;void&gt; &gt;"/>
+      <input_port name="p2" type="geometry_msgs::msg::PoseStamped_&lt;std::allocator&lt;void&gt; &gt;"/>
+      <input_port name="p3" type="geometry_msgs::msg::PoseStamped_&lt;std::allocator&lt;void&gt; &gt;"/>
+      <input_port name="p4" type="geometry_msgs::msg::PoseStamped_&lt;std::allocator&lt;void&gt; &gt;"/>
+    </Decorator>
+    <Action ID="Nav2Pose">
+      <input_port name="goal" type="geometry_msgs::msg::PoseStamped_&lt;std::allocator&lt;void&gt; &gt;"/>
+    </Action>
+    <Action ID="Topics2Blackboard">
+      <output_port name="target_armor_id" type="std::string"/>
+      <output_port name="tracking" type="bool"/>
+      <output_port name="bullet_remaining_17mm" type="unsigned short"/>
+      <output_port name="outpost_flag" type="unsigned short"/>
+      <output_port name="blue_outpost_hp" type="unsigned short"/>
+      <output_port name="armor_id" type="unsigned char"/>
+      <output_port name="target_position" type="geometry_msgs::msg::PoseStamped_&lt;std::allocator&lt;void&gt; &gt;"/>
+      <output_port name="red_base_hp" type="unsigned short"/>
+      <output_port name="stage_remain_time" type="unsigned short"/>
+      <output_port name="game_progress" type="unsigned char"/>
+      <output_port name="current_hp" type="unsigned short"/>
+      <inout_port name="is_supplying" type="bool"/>
+    </Action>
+  </TreeNodesModel>
+</root>

@@ -1,0 +1,2 @@
+uint16 goal_flag
+uint16 arrive_flag

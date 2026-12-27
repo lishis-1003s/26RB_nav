@@ -1,0 +1,435 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<root BTCPP_format="4" main_tree_to_execute="SentinelDecisionTree">
+
+  <BehaviorTree ID="RegionTree">
+    <KeepRunningUntilFailure>
+      <ReactiveFallback name="ZoneController">
+        <IsRobotIn zone_name="down">
+          <Sequence>
+            <Script code="cmd_val:=1" />
+            <ChassisTypePublisher chassis_cmd="{cmd_val}"/>
+          </Sequence>
+        </IsRobotIn>
+        <IsRobotIn zone_name="higezone">
+          <Sequence>
+            <Script code="cmd_val:=2" />
+            <ChassisTypePublisher chassis_cmd="{cmd_val}"/>
+          </Sequence>
+        </IsRobotIn>
+        <IsRobotIn zone_name="noutputzoe">
+          <Sequence>
+            <Script code="cmd_val:=3" />
+            <ChassisTypePublisher chassis_cmd="{cmd_val}"/>
+          </Sequence>
+        </IsRobotIn>
+        <IsRobotIn zone_name="uouozone">
+          <Sequence>
+            <Script code="cmd_val:=4" />
+            <ChassisTypePublisher chassis_cmd="{cmd_val}"/>
+          </Sequence>
+        </IsRobotIn>
+        <IsRobotIn zone_name="home">
+          <Sequence>
+            <Script code="cmd_val:=0" />
+            <ChassisTypePublisher chassis_cmd="{cmd_val}"/>
+          </Sequence>
+        </IsRobotIn>
+        <ChassisTypePublisher chassis_cmd="{chassis_mode_val}"/>
+      </ReactiveFallback>
+    </KeepRunningUntilFailure>
+  </BehaviorTree>
+
+  <BehaviorTree ID="SentinelDecisionTree">
+    <Sequence>
+      <Script code="already_triggered_protect := false; last_game_progress := 0" />
+
+      <KeepRunningUntilFailure>
+        <ReactiveSequence name="MainLoop">
+          <Topics2Blackboard target_armor_id="{target_armor_id}"
+                             tracking="{tracking}"
+                             bullet_remaining_17mm="{bullet_remaining_17mm}"
+                             outpost_flag="{outpost_flag}"
+                             blue_outpost_hp="{blue_outpost_hp}"
+                             armor_id="{armor_id}"
+                             target_position="{target_position}"
+                             blue_base_hp="{blue_base_hp}"
+                             stage_remain_time="{stage_remain_time}"
+                             game_progress="{game_progress}"
+                             current_hp="{current_hp}"
+                             is_supplying="{is_supplying}"
+                             high_ground_done="{high_ground_done}"
+                             hero_trapezoid_flag="{hero_trapezoid_flag}"
+                             engineer_protection_flag="{engineer_protection_flag}"
+                             defensive_flag="{defensive_flag}"
+                             fortress_flag="{fortress_flag}"
+                             teamfight_flag="{teamfight_flag}"
+                             fight_flag="{fight_flag}"
+                             can_flag="{can_flag}"/>
+
+          <ForceSuccess>
+            <Sequence _while="game_progress == 4 &amp;&amp; last_game_progress != 4">
+              <Script code="already_triggered_protect := false" />
+            </Sequence>
+          </ForceSuccess>
+          <Script code="last_game_progress := game_progress; chassis_mode_val := 3" />
+
+          <Parallel failure_count="1" success_count="1" _while="game_progress == 4">
+            
+            <SubTree ID="RegionTree" chassis_mode_val="{chassis_mode_val}" _shared_blackboard="true"/>
+
+            <ReactiveFallback name="DecisionMain">
+              
+              <ChassisTypePublisher chassis_cmd="3" _while="current_hp == 0"/>
+
+              <Sequence name="SupplyExecutionLock" _while="is_supplying == true">
+              <Script code="chassis_mode_val := 4" /> <Nav2Pose goal="-0.78,1.49,0.0,0.0,0.0,0.0,1.0"/>
+    
+              <RetryUntilSuccessful num_attempts="10000">
+                <Sequence>
+                  <ScriptCondition code="current_hp &gt; 399"/>
+                  <Script code="is_supplying := false" />
+                  <Script code="chassis_mode_val := 1" /> 
+                </Sequence>
+              </RetryUntilSuccessful>
+            </Sequence>
+
+            <Sequence name="MustSupplyTrigger" _while="current_hp &lt; 150">
+            <Script code="is_supplying := true" />
+            </Sequence>
+
+              <ReactiveFallback name="SupplyTriggerPool">
+    
+    <Sequence name="EarlyForceTrigger" _while="stage_remain_time &lt; 362 &amp;&amp; stage_remain_time &gt; 360 &amp;&amp; early_supply_done == false">
+      <Script code="is_supplying := true; early_supply_done := true" />
+    </Sequence>
+
+    <IsRobotIn zone_name="higezone">
+      <ReactiveFallback>
+        <Sequence _while="current_hp &lt; 260 &amp;&amp; fight_flag == 0">
+          <Script code="is_supplying := true" />
+        </Sequence>
+        <Sequence _while="current_hp &lt; 210 &amp;&amp; fight_flag == 1">
+          <Script code="is_supplying := true" />
+        </Sequence>
+      </ReactiveFallback>
+    </IsRobotIn>
+
+    <IsRobotIn zone_name="down">
+      <Sequence _while="current_hp &lt; 200">
+        <Script code="is_supplying := true" />
+      </Sequence>
+    </IsRobotIn>
+
+  </ReactiveFallback>
+
+                <!-- <Sequence name="ProjectProtect">
+                  <ScriptCondition code="(already_triggered_protect == false &amp;&amp; engineer_protection_flag == 0 &amp;&amp; stage_remain_time &lt;= 360 &amp;&amp; tracking == false)|| (is_supplying == true)"/>
+                  <Sequence>
+                    <Script code="already_triggered_protect := true" />
+                    <Nav2Pose goal="-0.78,1.49,0.0,0.0,0.0,0.0,1.0"/>
+                    <Script code="p_cmd:=0; d_flag:=0" />
+                    <PostureSwitchingPublisher posture_cmd="{p_cmd}" decision_flag="{d_flag}"/>
+                    <RetryUntilSuccessful num_attempts="10000">
+                    <Sequence>
+                      <ScriptCondition code="current_hp &gt; 399"/>
+                      <Script code="is_supplying := false" />
+                      <Script code="p_cmd:=0; d_flag:=1" />
+                      <PostureSwitchingPublisher posture_cmd="{p_cmd}" decision_flag="{d_flag}"/>
+                    </Sequence>
+                  </RetryUntilSuccessful>
+                  </Sequence>
+                </Sequence> -->
+              <!-- </ReactiveFallback> -->
+
+<!-- <前期决策：> -->
+        <ReactiveSequence _while="stage_remain_time &gt; 300">
+          <ReactiveFallback>
+                <!-- <第一次补给逻辑前期结束必须执行一次> -->
+                <Sequence _while="stage_remain_time &lt; 301">
+                <Script code="p_cmd:=5; d_flag:=2" />
+                <PostureSwitchingPublisher posture_cmd="{p_cmd}" decision_flag="{d_flag}"/>
+                <Nav2Pose goal="-0.78,1.49,0.0,0.0,0.0,0.0,1.0"/>
+                <Script code="p_cmd:=6; d_flag:=2" />
+                <PostureSwitchingPublisher posture_cmd="{p_cmd}" decision_flag="{d_flag}"/>
+                </Sequence>
+                <!-- 打前哨 -->
+                <Sequence _while="stage_remain_time &lt;= 420 &amp;&amp; stage_remain_time &gt; 390 &amp;&amp; bullet_remaining_17mm &gt; 100">
+                  <Script code="p_cmd:=1; d_flag:=1" />
+                  <PostureSwitchingPublisher posture_cmd="{p_cmd}" decision_flag="{d_flag}"/>
+                  <Nav2Pose goal="3.07,1.91,0.0,0.0,0.0,0.0,1.0"/>
+                  <Script code="p_cmd:=1; d_flag:=2" />
+                  <PostureSwitchingPublisher posture_cmd="{p_cmd}" decision_flag="{d_flag}"/>
+                </Sequence>
+                <!-- 保护工程 围绕台阶两点巡逻-->
+                <Sequence _while="stage_remain_time &lt; 390 &amp;&amp; engineer_protection_flag == 1">
+                <Nav2Pose goal="1.0,1.0,0.0,0.0,0.0,0.0,1.0"/>
+                <Script code="p_cmd:=3; d_flag:=3" />
+                <PostureSwitchingPublisher posture_cmd="{p_cmd}" decision_flag="{d_flag}"/>
+                <Nav2Pose goal="1.0,-1.0,0.0,0.0,0.0,0.0,1.0"/>
+                <PostureSwitchingPublisher posture_cmd="{p_cmd}" decision_flag="{d_flag}"/>
+                </Sequence>
+                <!-- <视觉追踪 补充attack> -->
+                <!-- 保护工程==false,两点巡逻-->
+                <Sequence _while="stage_remain_time &lt; 390 &amp;&amp; engineer_protection_flag == 0">
+                <Nav2Pose goal="1.0,0.0,0.0,0.0,0.0,0.0,1.0"/>
+                <Script code="p_cmd:=1; d_flag:=15" />
+                <PostureSwitchingPublisher posture_cmd="{p_cmd}" decision_flag="{d_flag}"/>
+                <Nav2Pose goal="2.0,0.0,0.0,0.0,0.0,0.0,1.0"/>
+                <PostureSwitchingPublisher posture_cmd="{p_cmd}" decision_flag="{d_flag}"/>
+                </Sequence>
+              
+          </ReactiveFallback>
+        </ReactiveSequence>
+
+<!-- <中期决策：> -->
+        <ReactiveSequence _while="stage_remain_time &lt;= 360 &amp;&amp; stage_remain_time &gt; 180">
+          <ReactiveFallback>
+              <Sequence>
+                <!-- <????????????> -->
+                <!-- 补给完成后第一次上高地 ***** -->
+                <Sequence _while="high_ground_done == false">
+                  <Script code="p_cmd:=4; d_flag:=1" />
+                  <PostureSwitchingPublisher posture_cmd="{p_cmd}" decision_flag="{d_flag}"/>
+                  <Nav2Pose goal="3.38,-5.29,0.0,0.0,0.0,0.0,1.0"/>
+                  <!-- <Nav2Pose goal="10.0,0.0,0.0,0.0,0.0,0.0,1.0"/>
+                  <Nav2Pose goal="10.0,0.0,0.0,0.0,0.0,0.0,1.0"/>
+                  <Nav2Pose goal="10.0,0.0,0.0,0.0,0.0,0.0,1.0"/> -->
+                  <Script code="p_cmd:=4; d_flag:=2" />
+                  <PostureSwitchingPublisher posture_cmd="{p_cmd}" decision_flag="{d_flag}"/>
+                  <Script code="high_ground_done := true" />
+                  <!-- <逻辑锁：必须执行 但是只在第一次上来的时候执行一次避免巡逻触发> -->
+                </Sequence>
+                <!-- <敌方两台车越过线，触发防守：是否上堡垒> -->
+                <Sequence _while="defensive_flag == 1 ">
+                <!-- navto 坐标点设置：下方即顺利通过起伏后再判断堡垒占领状态-->
+                  <Nav2Pose goal="2.0,-3.8,0.0,0.0,0.0,0.0,1.0"/> 
+                  <Script code="p_cmd:=3; d_flag:=3" />
+                  <PostureSwitchingPublisher posture_cmd="{p_cmd}" decision_flag="{d_flag}"/>
+                  <ReactiveFallback>
+                    <!-- 堡垒被占领 navto三点巡逻-->
+                    <Sequence _while="fortress_flag==1">
+                      <Nav2Pose goal="0.4,1.74,0.0,0.0,0.0,0.0,1.0"/>
+                      <Script code="p_cmd:=3; d_flag:=3" />
+                      <PostureSwitchingPublisher posture_cmd="{p_cmd}" decision_flag="{d_flag}"/>
+                      <Nav2Pose goal="0.4,-0.4,0.0,0.0,0.0,0.0,1.0"/>
+                      <PostureSwitchingPublisher posture_cmd="{p_cmd}" decision_flag="{d_flag}"/>
+                      <Nav2Pose goal="0.4,1.4,0.0,0.0,0.0,0.0,1.0"/>
+                      <PostureSwitchingPublisher posture_cmd="{p_cmd}" decision_flag="{d_flag}"/>
+                    </Sequence>
+                    <!-- 堡垒无人占领 ，占领堡垒-->
+                    <Sequence _while="fortress_flag==0">
+                      <Script code="p_cmd:=1; d_flag:=1" />
+                      <PostureSwitchingPublisher posture_cmd="{p_cmd}" decision_flag="{d_flag}"/>
+                      <Nav2Pose goal="0.5,-0.5,0.0,0.0,0.0,0.0,1.0"/>
+                      <Script code="p_cmd:=2; d_flag:=2" />
+                      <PostureSwitchingPublisher posture_cmd="{p_cmd}" decision_flag="{d_flag}"/>
+                    </Sequence>
+                  </ReactiveFallback>
+                </Sequence>
+
+                <!-- <我方两台车越线 navto前哨巡逻> -->
+                <Sequence _while="teamfight_flag == 1 ">
+                  <Nav2Pose goal="5.45,2.25,0.0,0.0,0.0,0.0,1.0"/>
+                  <Script code="p_cmd:=3; d_flag:=3" />
+                  <PostureSwitchingPublisher posture_cmd="{p_cmd}" decision_flag="{d_flag}"/>
+                  <Nav2Pose goal="4.8.1.71,0.0,0.0,0.0,0.0,1.0"/>
+                  <PostureSwitchingPublisher posture_cmd="{p_cmd}" decision_flag="{d_flag}"/>
+                </Sequence>
+
+                <!-- <保护英雄吊射> -->
+                <Sequence _while="hero_trapezoid_flag == 1 ">
+                  <Script code="p_cmd:=1; d_flag:=1" />
+                  <PostureSwitchingPublisher posture_cmd="{p_cmd}" decision_flag="{d_flag}"/>
+                  <Nav2Pose goal="7.0,3.6,0.0,0.0,0.0,0.0,1.0"/>
+                  <Script code="p_cmd:=2; d_flag:=2" />
+                  <PostureSwitchingPublisher posture_cmd="{p_cmd}" decision_flag="{d_flag}"/>
+                </Sequence>
+
+                <!-- <守家> -->
+                <Sequence _while="blue_base_hp &lt;= 2100 ">
+                  <!-- navto 坐标点设置：下方即顺利<Nav2Pose goal="10.0,0.0,0.0,0.0,0.0,0.0,1.0"/>
+                  <Nav2Pose goal="10.0,0.0,0.0,0.0,0.0,0.0,1.0"/>
+                  <Nav2Pose goal="10.0,0.0,0.0,0.0,0.0,0.0,1.0"/>通过起伏后再判断堡垒占领状态-->
+                  <Nav2Pose goal="0.0,0.0,0.0,0.0,0.0,0.0,1.0"/> 
+                  <Script code="p_cmd:=3; d_flag:=3" />
+                  <PostureSwitchingPublisher posture_cmd="{p_cmd}" decision_flag="{d_flag}"/>
+                  <ReactiveFallback>
+                    <!-- 堡垒被占领 navto三点巡逻-->
+                    <Sequence _while="fortress_flag==1">
+                      <Nav2Pose goal="0.4,1.74,0.0,0.0,0.0,0.0,1.0"/>
+                      <Script code="p_cmd:=3; d_flag:=3" />
+                      <PostureSwitchingPublisher posture_cmd="{p_cmd}" decision_flag="{d_flag}"/>
+                      <Nav2Pose goal="0.4,-0.4,0.0,0.0,0.0,0.0,1.0"/>
+                      <PostureSwitchingPublisher posture_cmd="{p_cmd}" decision_flag="{d_flag}"/>
+                      <Nav2Pose goal="0.4,1.4,0.0,0.0,0.0,0.0,1.0"/>
+                      <PostureSwitchingPublisher posture_cmd="{p_cmd}" decision_flag="{d_flag}"/>
+                    </Sequence>
+                    <!-- 堡垒无人占领 ，占领堡垒-->
+                    <Sequence _while="fortress_flag==0">
+                      <Script code="p_cmd:=1; d_flag:=1" />
+                      <PostureSwitchingPublisher posture_cmd="{p_cmd}" decision_flag="{d_flag}"/>
+                      <Nav2Pose goal="0.5,-0.5,0.0,0.0,0.0,0.0,1.0"/>
+                      <Script code="p_cmd:=2; d_flag:=2" />
+                      <PostureSwitchingPublisher posture_cmd="{p_cmd}" decision_flag="{d_flag}"/>
+                    </Sequence>
+                  </ReactiveFallback>
+                </Sequence>
+                <!-- <****> -->
+              </Sequence>
+          </ReactiveFallback>
+        </ReactiveSequence>
+
+<!-- <后期决策：> -->
+        <ReactiveSequence _while="stage_remain_time &lt;= 180">
+          <ReactiveFallback>
+                <!-- <能量充足保持中期决策>-->
+                <Sequence _while="can_flag==1">
+                  <!-- <***copy from up -->
+                  <!-- 补给完成后第一次上高地 ***** -->
+                <Sequence _while="high_ground_done == false">
+                  <Script code="p_cmd:=1; d_flag:=1" />
+                  <PostureSwitchingPublisher posture_cmd="{p_cmd}" decision_flag="{d_flag}"/>
+                  <Nav2Pose goal="3.38,-5.29,0.0,0.0,0.0,0.0,1.0"/>
+                  <!-- <Nav2Pose goal="10.0,0.0,0.0,0.0,0.0,0.0,1.0"/>
+                  <Nav2Pose goal="10.0,0.0,0.0,0.0,0.0,0.0,1.0"/>
+                  <Nav2Pose goal="10.0,0.0,0.0,0.0,0.0,0.0,1.0"/> -->
+                  <Script code="p_cmd:=2; d_flag:=2" />
+                  <PostureSwitchingPublisher posture_cmd="{p_cmd}" decision_flag="{d_flag}"/>
+                  <Script code="high_ground_done := true" />
+                  <!-- <逻辑锁：必须执行 但是只在第一次上来的时候执行一次避免巡逻触发> -->
+                </Sequence>
+                <!-- <敌方两台车越过线，触发防守：是否上堡垒> -->
+                <Sequence _while="defensive_flag == 1 ">
+                <!-- navto 坐标点设置：下方即顺利通过起伏后再判断堡垒占领状态-->
+                  <Nav2Pose goal="2.0,-3.8,0.0,0.0,0.0,0.0,1.0"/> 
+                  <Script code="p_cmd:=3; d_flag:=3" />
+                  <PostureSwitchingPublisher posture_cmd="{p_cmd}" decision_flag="{d_flag}"/>
+                  <ReactiveFallback>
+                    <!-- 堡垒被占领 navto三点巡逻-->
+                    <Sequence _while="fortress_flag==1">
+                      <Nav2Pose goal="0.4,1.74,0.0,0.0,0.0,0.0,1.0"/>
+                      <Script code="p_cmd:=3; d_flag:=3" />
+                      <PostureSwitchingPublisher posture_cmd="{p_cmd}" decision_flag="{d_flag}"/>
+                      <Nav2Pose goal="0.4,-0.4,0.0,0.0,0.0,0.0,1.0"/>
+                      <PostureSwitchingPublisher posture_cmd="{p_cmd}" decision_flag="{d_flag}"/>
+                      <Nav2Pose goal="0.4,1.4,0.0,0.0,0.0,0.0,1.0"/>
+                      <PostureSwitchingPublisher posture_cmd="{p_cmd}" decision_flag="{d_flag}"/>
+                    </Sequence>
+                    <!-- 堡垒无人占领 ，占领堡垒-->
+                    <Sequence _while="fortress_flag==0">
+                      <Script code="p_cmd:=1; d_flag:=1" />
+                      <PostureSwitchingPublisher posture_cmd="{p_cmd}" decision_flag="{d_flag}"/>
+                      <Nav2Pose goal="0.5,-0.5,0.0,0.0,0.0,0.0,1.0"/>
+                      <Script code="p_cmd:=2; d_flag:=2" />
+                      <PostureSwitchingPublisher posture_cmd="{p_cmd}" decision_flag="{d_flag}"/>
+                    </Sequence>
+                  </ReactiveFallback>
+                </Sequence>
+
+                <!-- <我方两台车越线 navto前哨巡逻> -->
+                <Sequence _while="teamfight_flag == 1 ">
+                  <Nav2Pose goal="5.45,2.25,0.0,0.0,0.0,0.0,1.0"/>
+                  <Script code="p_cmd:=3; d_flag:=3" />
+                  <PostureSwitchingPublisher posture_cmd="{p_cmd}" decision_flag="{d_flag}"/>
+                  <Nav2Pose goal="4.8.1.71,0.0,0.0,0.0,0.0,1.0"/>
+                  <PostureSwitchingPublisher posture_cmd="{p_cmd}" decision_flag="{d_flag}"/>
+                </Sequence>
+
+                <!-- <保护英雄吊射> -->
+                <Sequence _while="hero_trapezoid_flag == 1 ">
+                  <Script code="p_cmd:=1; d_flag:=1" />
+                  <PostureSwitchingPublisher posture_cmd="{p_cmd}" decision_flag="{d_flag}"/>
+                  <Nav2Pose goal="7.0,3.6,0.0,0.0,0.0,0.0,1.0"/>
+                  <Script code="p_cmd:=2; d_flag:=2" />
+                  <PostureSwitchingPublisher posture_cmd="{p_cmd}" decision_flag="{d_flag}"/>
+                </Sequence>
+
+                <!-- <守家> -->
+                <Sequence _while="blue_base_hp &lt;= 2100 ">
+                  <!-- navto 坐标点设置：下方即顺利<Nav2Pose goal="10.0,0.0,0.0,0.0,0.0,0.0,1.0"/>
+                  <Nav2Pose goal="10.0,0.0,0.0,0.0,0.0,0.0,1.0"/>
+                  <Nav2Pose goal="10.0,0.0,0.0,0.0,0.0,0.0,1.0"/>通过起伏后再判断堡垒占领状态-->
+                  <Nav2Pose goal="0.0,0.0,0.0,0.0,0.0,0.0,1.0"/> 
+                  <Script code="p_cmd:=3; d_flag:=3" />
+                  <PostureSwitchingPublisher posture_cmd="{p_cmd}" decision_flag="{d_flag}"/>
+                  <ReactiveFallback>
+                    <!-- 堡垒被占领 navto三点巡逻-->
+                    <Sequence _while="fortress_flag==1">
+                      <Nav2Pose goal="0.4,1.74,0.0,0.0,0.0,0.0,1.0"/>
+                      <Script code="p_cmd:=3; d_flag:=3" />
+                      <PostureSwitchingPublisher posture_cmd="{p_cmd}" decision_flag="{d_flag}"/>
+                      <Nav2Pose goal="0.4,-0.4,0.0,0.0,0.0,0.0,1.0"/>
+                      <PostureSwitchingPublisher posture_cmd="{p_cmd}" decision_flag="{d_flag}"/>
+                      <Nav2Pose goal="0.4,1.4,0.0,0.0,0.0,0.0,1.0"/>
+                      <PostureSwitchingPublisher posture_cmd="{p_cmd}" decision_flag="{d_flag}"/>
+                    </Sequence>
+                    <!-- 堡垒无人占领 ，占领堡垒-->
+                    <Sequence _while="fortress_flag==0">
+                      <Script code="p_cmd:=1; d_flag:=1" />
+                      <PostureSwitchingPublisher posture_cmd="{p_cmd}" decision_flag="{d_flag}"/>
+                      <Nav2Pose goal="0.5,-0.5,0.0,0.0,0.0,0.0,1.0"/>
+                      <Script code="p_cmd:=2; d_flag:=2" />
+                      <PostureSwitchingPublisher posture_cmd="{p_cmd}" decision_flag="{d_flag}"/>
+                    </Sequence>
+                  
+                    </ReactiveFallback>
+                  </Sequence>
+                </Sequence>
+
+                <!-- <敌方两台车越过线，触发防守：是否上堡垒> -->
+                <Sequence _while="defensive_flag == 1 &amp;&amp; can_flag == 2">
+                  <ReactiveFallback>
+                    <!-- 堡垒被占领 navto三点巡逻-->
+                    <Sequence _while="fortress_flag==1">
+                      <Nav2Pose goal="0.4,1.74,0.0,0.0,0.0,0.0,1.0"/>
+                      <Script code="p_cmd:=3; d_flag:=3" />
+                      <PostureSwitchingPublisher posture_cmd="{p_cmd}" decision_flag="{d_flag}"/>
+                      <Nav2Pose goal="0.4,-0.4,0.0,0.0,0.0,0.0,1.0"/>
+                      <PostureSwitchingPublisher posture_cmd="{p_cmd}" decision_flag="{d_flag}"/>
+                      <Nav2Pose goal="0.4,1.4,0.0,0.0,0.0,0.0,1.0"/>
+                      <PostureSwitchingPublisher posture_cmd="{p_cmd}" decision_flag="{d_flag}"/>
+                    </Sequence>
+                    <!-- 堡垒无人占领 ，占领堡垒-->
+                    <Sequence _while="fortress_flag==0">
+                      <Script code="p_cmd:=1; d_flag:=1" />
+                      <PostureSwitchingPublisher posture_cmd="{p_cmd}" decision_flag="{d_flag}"/>
+                      <Nav2Pose goal="0.5,-0.5,0.0,0.0,0.0,0.0,1.0"/>
+                      <Script code="p_cmd:=2; d_flag:=2" />
+                      <PostureSwitchingPublisher posture_cmd="{p_cmd}" decision_flag="{d_flag}"/>
+                    </Sequence>
+                  </ReactiveFallback>
+                </Sequence>
+
+                <!-- 堡垒被占领 navto三点巡逻-->
+                <Sequence _while="fortress_flag==1  &amp;&amp; can_flag == 3">
+                  <Nav2Pose goal="0.4,1.74,0.0,0.0,0.0,0.0,1.0"/>
+                      <Script code="p_cmd:=3; d_flag:=3" />
+                      <PostureSwitchingPublisher posture_cmd="{p_cmd}" decision_flag="{d_flag}"/>
+                      <Nav2Pose goal="0.4,-0.4,0.0,0.0,0.0,0.0,1.0"/>
+                      <PostureSwitchingPublisher posture_cmd="{p_cmd}" decision_flag="{d_flag}"/>
+                      <Nav2Pose goal="0.4,1.4,0.0,0.0,0.0,0.0,1.0"/>
+                      <PostureSwitchingPublisher posture_cmd="{p_cmd}" decision_flag="{d_flag}"/>
+                </Sequence>
+                    <!-- 堡垒无人占领 ，占领堡垒-->
+                <Sequence _while="fortress_flag==0  &amp;&amp; can_flag == 3">
+                  <Script code="p_cmd:=1; d_flag:=1" />
+                      <PostureSwitchingPublisher posture_cmd="{p_cmd}" decision_flag="{d_flag}"/>
+                      <Nav2Pose goal="0.5,-0.5,0.0,0.0,0.0,0.0,1.0"/>
+                      <Script code="p_cmd:=2; d_flag:=2" />
+                      <PostureSwitchingPublisher posture_cmd="{p_cmd}" decision_flag="{d_flag}"/>
+                </Sequence>
+          </ReactiveFallback>
+        </ReactiveSequence>
+<!-- <> -->
+
+            </ReactiveFallback>
+          </Parallel> 
+        </ReactiveSequence> 
+      </KeepRunningUntilFailure>
+    </Sequence>
+  </BehaviorTree>
+
+  <TreeNodesModel>
+
+    </TreeNodesModel>
+</root>

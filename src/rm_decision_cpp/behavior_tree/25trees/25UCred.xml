@@ -1,0 +1,260 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<root BTCPP_format="4">
+<!-- <针对过起伏定义子树调用，记忆原始底盘状态过起伏前后使用> -->
+  <BehaviorTree ID="checkangel_tonav">
+    <Parallel failure_threshold="1" success_threshold="1">
+        <SimpleDecorator name="KeepMonitoring">
+            <Fallback>
+                <Sequence>
+                    <Fallback>
+                        <IsInPosition name="ZoneA" 
+                        p1="{A1}" 
+                        p2="{A2}" 
+                        p3="{A3}" 
+                        p4="{A4}"/>
+                        <IsInPosition name="ZoneB" 
+                        p1="{B1}" 
+                        p2="{B2}" 
+                        p3="{B3}" 
+                        p4="{B4}"/>
+                    </Fallback>
+                    <ChassisTypePublisher chassis_cmd="1"/>
+                    <Delay delay_msec="500"><AlwaysSuccess/></Delay>
+                </Sequence>
+                <ChassisTypePublisher chassis_cmd="{default_mode}"/>
+            </Fallback>
+        </SimpleDecorator>
+        <Nav2Pose goal="{target_pose}"/>
+    </Parallel>
+  </BehaviorTree>
+
+  <BehaviorTree ID="SentinelDecisionTree">
+    <ReactiveSequence>
+      <Topics2Blackboard target_armor_id="{target_armor_id}"
+                         tracking="{tracking}"
+                         bullet_remaining_17mm="{bullet_remaining_17mm}"
+                         outpost_flag="{outpost_flag}"
+                         blue_base_hp="{blue_base_hp}"
+                         blue_outpost_hp="{blue_outpost_hp}"
+                         armor_id="{armor_id}"
+                         target_position="{target_position}"
+                         red_base_hp="{red_base_hp}"
+                         hurt_type="{hurt_type}"
+                         stage_remain_time="{stage_remain_time}"
+                         game_progress="{game_progress}"
+                         current_hp="{current_hp}"
+                         fortress_flag="{fortress_falg}"
+                         hero_trapezoid_flag="{hero_trapezoid_flag}"/>
+      
+      <ReactiveFallback _while="game_progress==4">
+        <!-- 优先级1: 死亡状态 -->
+        <ChassisTypePublisher chassis_cmd="3" _while="current_hp==0"/>
+        
+        <!-- 优先级2: 紧急补给,必须补给的情况无弹丸/血量 容错1000次，直到补给完成 -->
+        <SequenceWithMemory>
+          <ScriptCondition code="current_hp&lt;50||bullet_remaining_17mm&lt;14"/>
+          <Sequence>
+            <SetBlackboard output_key="default_mode" value="2" />
+            <SubTree ID="checkangel_tonav" target_pose="-2.5,-5.6,0.0,0.0,0.0,0.0,0.0"/>
+            <RetryUntilSuccessful num_attempts="10000">
+              <ScriptCondition code="current_hp&gt;399 &amp;&amp; bullet_remaining_17mm&gt;99"/>
+            </RetryUntilSuccessful>
+          </Sequence>
+        </SequenceWithMemory>
+        
+        <!-- 优先级3: 基地保护 sleep1000毫秒触发后续action -->
+        <Sequence _while="blue_base_hp&lt;1501">
+          <SetBlackboard output_key="default_mode" value="2" />
+          <SubTree ID="checkangel_tonav" target_pose="-2.5,0.9,0.0,0.0,0.0,0.0,0.0"/>
+          <SetBlackboard output_key="default_mode" value="2" />
+          <Sleep msec="1000"/>
+          <SubTree ID="checkangel_tonav" target_pose="0.2,0.2,0.0,0.0,0.0,0.0,0.0"/>
+          <Sleep msec="1000"/>
+        </Sequence>
+        
+           <!-- 优先级4: 前哨站攻击阶段 (比赛时间剩余>345s||前哨剩余血量>0) 根据剩余时间和对方前哨状态打前哨  -->
+        <Sequence _while="stage_remain_time&gt;345 &amp;&amp; enemy_output_hp&gt;0">
+          <SetBlackboard output_key="default_mode" value="2" />
+          <SubTree ID="checkangel_tonav" target_pose="6.5,-3.5,0,0,0,0,1" /><!--前哨坐标-->
+        </Sequence>
+     
+
+
+
+        <!-- 优先级5: 能量策略 hp>50无需补给时-->
+        <ReactiveSequence _while="current_hp&gt;=50">
+          <ReactiveFallback>
+              <ReactiveFallback>
+                <!-- 英雄保护 -->
+                <Sequence _while="hero_trapezoid_flag==1">
+                  <SetBlackboard output_key="default_mode" value="2" />
+                  <SubTree ID="checkangel_tonav" target_pose="3.5,2.5,0.0,0.0,0.0,0.0,0.0"/>
+                </Sequence>
+                <!-- 堡垒被敌人占领 保护-->
+                <Sequence _while="fortress_flag==2||fortress_flag==3">
+                  <SetBlackboard output_key="default_mode" value="2" />
+                  <SubTree ID="checkangel_tonav" target_pose="4.5,0.0,0.0,0.0,0.0,0.0,0.0"/>
+                </Sequence>
+                <!-- 堡垒无人占领 ，占领堡垒-->
+                <Sequence _while="fortress_flag==0">
+                  <SetBlackboard output_key="default_mode" value="2" />
+                  <SubTree ID="checkangel_tonav" target_pose="8.0,0.0,0.0,0.0,0.0,0.0,0.0"/>
+                </Sequence>
+                <!-- 堡垒被友方/自己占领 保持原样 frotress_flag=0无人占领，=2敌方占领=3双方占领=1自己占领一般不做决策-->
+                <Sequence>
+                  <SetBlackboard output_key="default_mode" value="2" />
+                  <SubTree ID="checkangel_tonav" target_pose="2.5,0.0,0.0,0.0,0.0,0.0,0.0"/>
+                </Sequence>
+                <!-- 无需占领无需保护英雄的情况下达到补给条件 -->
+                <Sequence _while="(fortress_flag==2)||(fortress_flag==1&amp;&amp;bullet_remaining_17mm&lt;25)||(fortress_flag==0)">
+                  <SetBlackboard output_key="default_mode" value="2" />
+                  <SubTree ID="checkangel_tonav" target_pose="-2.5,-5.6,0.0,0.0,0.0,0.0,0.0"/>
+              </ReactiveFallback>
+          </ReactiveFallback>
+        </ReactiveSequence>
+        <!-- 优先级6: 正常能量攻击策略 -->
+        <ReactiveSequence name="ATTACK" _while="stage_remain_time&gt;270 &amp;&amp; tracking==true">
+          <Attack name="Calculate Attack Pose"
+                  attack_pose="{attack_pose}"
+                  target_position="{target_position}"/>
+          <IsInPosition p1="10.6,0.3,0.0,0.0,0.0,0.0,0.0"
+                        p2="10.6,-8.2,0.0,0.0,0.0,0.0,0.0"
+                        p3="2.5,-8.2,0.0,0.0,0.0,0.0,0.0"
+                        p4="2.5,0.3,0.0,0.0,0.0,0.0,0.0">
+            <Nav2Pose goal="{attack_pose}"/>
+          </IsInPosition>
+        </ReactiveSequence>
+        
+        <!-- 优先级7: 前期巡逻策略，巡逻等待串口信息行为决策 前4分钟 -->
+        <Sequence _while="stage_remain_time&gt;270">
+          <SetBlackboard output_key="default_mode" value="4" />
+          <SubTree ID="checkangel_tonav" target_pose="7.9,-0.9,0.0,0.0,0.0,0.0,0.0"/>
+          <SetBlackboard output_key="default_mode" value="2" />
+          <Sleep msec="1000"/>
+          <Nav2Pose goal="8.6,-4.8,0.0,0.0,0.0,0.0,0.0"/>
+          <Sleep msec="1000"/>
+        </Sequence>
+        
+        <!-- 优先级8: 后期攻击策略
+        <ReactiveSequence name="ATTACK" _while="stage_remain_time&lt;=270 &amp;&amp; tracking==true">
+          <Attack name="Calculate Attack Pose"
+                  attack_pose="{attack_pose}"
+                  target_position="{target_position}"/>
+          <IsInPosition p1="14.7,6.9,0.0,0.0,0.0,0.0,0.0"
+                        p2="14.7,-8.7,0.0,0.0,0.0,0.0,0.0"
+                        p3="2.9,-8.7,0.0,0.0,0.0,0.0,0.0"
+                        p4="2.9,6.9,0.0,0.0,0.0,0.0,0.0">
+            <Nav2Pose goal="{attack_pose}"/>
+          </IsInPosition>
+        </ReactiveSequence> -->
+        
+        <!-- 优先级9: 后期巡逻策略,主要围绕基地展开 小于270s最后三分钟 -->
+        <Sequence _while="stage_remain_time&lt;=270">
+          <SetBlackboard output_key="default_mode" value="4" />
+          <SubTree ID="checkangel_tonav" target_pose="8.9,1.6,0.0,0.0,0.0,0.0,0.0"/>
+          <SetBlackboard output_key="default_mode" value="2" />
+          <Sleep msec="1000"/>
+          <Nav2Pose goal="7.7,-1.3,0.0,0.0,0.0,0.0,0.0"/>
+          <Sleep msec="1000"/>
+          <Nav2Pose goal="10.0,-3.9,0.0,0.0,0.0,0.0,0.0"/>
+          <Sleep msec="1000"/>
+          <Nav2Pose goal="7.7,-1.3,0.0,0.0,0.0,0.0,0.0"/>
+          <Sleep msec="1000"/>
+        </Sequence>
+      </ReactiveFallback>
+    </ReactiveSequence>
+  </BehaviorTree>
+
+  <!-- Description of Node Models (used by Groot) -->
+  <TreeNodesModel>
+    <Action ID="Attack">
+      <output_port name="attack_pose"
+                   type="geometry_msgs::msg::PoseStamped_&lt;std::allocator&lt;void&gt; &gt;"/>
+      <input_port name="target_position"
+                  type="geometry_msgs::msg::PoseStamped_&lt;std::allocator&lt;void&gt; &gt;"/>
+    </Action>
+    <Action ID="ChassisTypePublisher">
+      <input_port name="chassis_cmd"
+                  type="signed char">Chassis type value (0-127)</input_port>
+    </Action>
+    <Decorator ID="IsInPosition">
+      <input_port name="p1"
+                  type="geometry_msgs::msg::PoseStamped_&lt;std::allocator&lt;void&gt; &gt;"/>
+      <input_port name="p2"
+                  type="geometry_msgs::msg::PoseStamped_&lt;std::allocator&lt;void&gt; &gt;"/>
+      <input_port name="p3"
+                  type="geometry_msgs::msg::PoseStamped_&lt;std::allocator&lt;void&gt; &gt;"/>
+      <input_port name="p4"
+                  type="geometry_msgs::msg::PoseStamped_&lt;std::allocator&lt;void&gt; &gt;"/>
+    </Decorator>
+    <Action ID="Nav2Pose">
+      <input_port name="goal"
+                  type="geometry_msgs::msg::PoseStamped_&lt;std::allocator&lt;void&gt; &gt;">goal send to navigator.</input_port>
+    </Action>
+    <Action ID="Topics2Blackboard">
+      <output_port name="target_armor_id"
+                   type="std::string"/>
+      <output_port name="tracking"
+                   type="bool"/>
+      <output_port name="bullet_remaining_17mm"
+                   type="unsigned short"/>
+      <output_port name="outpost_flag"
+                   type="unsigned short"/>
+      <output_port name="blue_base_hp"
+                   type="unsigned short"/>
+      <output_port name="blue_outpost_hp"
+                   type="unsigned short"/>
+      <output_port name="armor_id"
+                   type="unsigned char"/>
+      <output_port name="target_position"
+                   type="geometry_msgs::msg::PoseStamped_&lt;std::allocator&lt;void&gt; &gt;"/>
+      <output_port name="red_base_hp" 
+                   type="unsigned short"/>
+      <output_port name="hurt_type"
+                   type="unsigned char"/>
+      <output_port name="stage_remain_time"
+                   type="unsigned short"/>
+      <output_port name="game_progress"
+                   type="unsigned char"/>
+      <output_port name="current_hp"
+                   type="unsigned short"/>
+      <output_port name="fortress_flag"
+                   type="unsigned char"/>
+      <output_port name="hero_trapezoid_flag"
+                   type="unsigned char"/>
+    </Action>
+  </TreeNodesModel>
+</root>
+
+<!-- <决策标志
+                         tracking="{tracking}//攻击状态判断预留"
+                         bullet_remaining_17mm="{bullet_remaining_17mm}小弹丸数量"
+                         outpost_flag="{outpost_flag}敌方前哨hp"
+                         blue_base_hp="{blue_base_hp}" 己方基地hp
+                         blue_outpost_hp="{blue_outpost_hp}"己方前哨hp
+                         armor_id="{armor_id}"//预留暂时没用上
+                         target_position="{target_position}//攻击状态判断预留"
+                         red_base_hp="{red_base_hp}敌方基地hp"
+                         hurt_type="{hurt_type}"//预留暂时没用上
+                         stage_remain_time="{stage_remain_time}比赛剩余时间420s倒计时"
+                         game_progress="{game_progress} ==4 决策标志比赛开始"
+                         current_hp="{current_hp}哨兵机器人hp"
+                         fortress_flag="{fortress_falg}堡垒占领标志=0无人占领，=2敌方占领=3双方占领=1自己占领"
+                         hero_trapezoid_flag="{hero_trapezoid_flag}英雄保护标志==1"
+                      //chassis_cmd：2小陀螺模式4正常模式
+
+
+自上而下排：
+优先级1: 死亡状态
+优先级2: 紧急补给,必须补给的情况无弹丸/血量 容错1000次，直到补给完成
+优先级3: 基地保护,1000ms缓冲action
+优先级4: 前哨站攻击阶段 (比赛时间剩余>345s||前哨剩余血量>0) 根据剩余时间和对方前哨状态打前哨
+优先级5: 过起伏调整底盘位姿，判断哨兵位置判断是否需要过起伏以及能量状态如何过起伏
+优先级6：能量策略 hp>50无需补给时执行
+优先级7: 追杀决策
+优先级8：前期巡逻策略，巡逻等待串口信息行为决策 前4分钟
+优先级9: 后期巡逻策略,主要围绕基地展开 小于270s最后三分钟
+优先级10：
+优先级11：
+优先级12：
+> -->

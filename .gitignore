@@ -1,0 +1,21 @@
+# colcon / ROS build artifacts
+build/
+install/
+src/uart_ws/log/
+src/pb_omni_pid_pursuit_controller/log/
+src/fishbot_navigation2/launch/log/
+
+# Python caches
+__pycache__/
+*.py[cod]
+
+# Editor / OS junk
+.vscode/
+.idea/
+.DS_Store
+Thumbs.db
+
+# Large point-cloud data and upstream docs
+/src/FAST_LIO/PCD/
+/src/FAST_LIO/doc/
+/src/test.pcd

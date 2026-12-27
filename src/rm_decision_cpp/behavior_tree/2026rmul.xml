@@ -1,0 +1,119 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<root BTCPP_format="4">
+  <BehaviorTree ID="1">
+    <ReactiveSequence>
+      <Topics2Blackboard target_armor_id="{target_armor_id}"
+                         tracking="{tracking}"
+                         bullet_remaining_17mm="{bullet_remaining_17mm}"
+                        
+                         armor_id="{armor_id}"
+                         target_position="{target_position}"
+                        
+                         stage_remain_time="{stage_remain_time}"
+                         game_progress="{game_progress}"
+                         current_hp="{current_hp}"
+                         is_supplying="{is_supplying}"/>
+
+      <ReactiveFallback >
+<!-- 
+      <ReactiveFallback _while="game_progress==4"> -->
+        <ChassisTypePublisher chassis_cmd="0" _while="current_hp==0"/>
+
+        <Sequence name="Supply_Logic">
+          <ScriptCondition code="(current_hp &lt; 100) || (is_supplying == true)"/>
+          <Script code="is_supplying := true" />
+          <Sequence>
+            <ChassisTypePublisher chassis_cmd="2"/>
+            <Nav2Pose goal="-1.44,-4.38,0.0,0.0,0.0,0.0,0.0"/>
+            <RetryUntilSuccessful num_attempts="10000">
+              <Sequence>
+                 <ScriptCondition code="current_hp &gt; 399"/>
+                 <Script code="is_supplying := false" />
+              </Sequence>
+            </RetryUntilSuccessful>
+          </Sequence>
+        </Sequence>
+
+        <!-- <ReactiveSequence name="ATTCK" _while="tracking == true &amp;&amp; is_supplying == false">
+          <ChassisTypePublisher chassis_cmd="0"/>
+          <Attack name="Calculate Attack Pose"
+                  attack_pose="{attack_pose}"
+                  target_position="{target_position}"/>
+
+          <IsInPosition name="CombatZone" target_position="{target_position}"
+                        p1="-5.0,5.0,0,0,0,0,1" p2="7.0,5.0,0,0,0,0,1"
+                        p3="7.0,-8.0,0,0,0,0,1" p4="-5.0,-8.0,0,0,0,0,1">
+            <AlwaysSuccess />
+          </IsInPosition> -->
+
+          <!-- <Inverter>
+            <IsInPosition name="Inside_Obs_1" target_position="{target_position}"
+                          p1="0.0,0.0,0,0,0,0,1" p2="0.0,0.0,0,0,0,0,1"
+                          p3="0.0,0.0,0,0,0,0,1" p4="0.0,0.0,0,0,0,0,1">
+              <AlwaysSuccess />
+            </IsInPosition>
+          </Inverter> -->
+
+          <!-- <Inverter>
+            <IsInPosition name="Inside_Obs_2" target_position="{target_position}"
+                          p1="0.0,0.0,0,0,0,0,1" p2="0.0,0.0,0,0,0,0,1"
+                          p3="0.0,0.0,0,0,0,0,1" p4="0.0,0.0,0,0,0,0,1">
+              <AlwaysSuccess />
+            </IsInPosition>
+          </Inverter> -->
+          <!-- <Nav2Pose goal="{attack_pose}"/>
+        </ReactiveSequence> -->
+
+        <Sequence name="Patrol" _while="is_supplying == false">
+          <Delay delay_msec="10">
+            <ChassisTypePublisher chassis_cmd="2"/>
+          </Delay>
+          <Nav2Pose goal="7.48,3.04,0.0,0.0,0.0,0.0,0.0"/>
+          <!-- <ChassisTypePublisher chassis_cmd="2"/> -->
+          
+          <!-- <Delay delay_msec="20000">
+          <Nav2Pose goal="0.094,-6.85,0.0,0.0,0.0,0.0,0.0"/>
+          </Delay> -->
+          <!-- <Sleep msec="1000"/>
+          <Nav2Pose goal="0.576,-3.69,0.0,0.0,0.0,0.0,0.0"/>
+          <Sleep msec="1000"/> -->
+          <!-- <Nav2Pose goal="4.5,-2.4,0.0,0.0,0.0,0.0,0.0"/>
+          <Sleep msec="1000"/> -->
+        </Sequence>
+      </ReactiveFallback>
+    </ReactiveSequence>
+  </BehaviorTree>
+
+  <TreeNodesModel>
+    <Action ID="Attack">
+      <output_port name="attack_pose" type="geometry_msgs::msg::PoseStamped_&lt;std::allocator&lt;void&gt; &gt;"/>
+      <input_port name="target_position" type="geometry_msgs::msg::PoseStamped_&lt;std::allocator&lt;void&gt; &gt;"/>
+    </Action>
+    <Action ID="ChassisTypePublisher">
+      <input_port name="chassis_cmd" type="signed char"/>
+    </Action>
+    <Decorator ID="IsInPosition">
+      <input_port name="p1" type="geometry_msgs::msg::PoseStamped_&lt;std::allocator&lt;void&gt; &gt;"/>
+      <input_port name="p2" type="geometry_msgs::msg::PoseStamped_&lt;std::allocator&lt;void&gt; &gt;"/>
+      <input_port name="p3" type="geometry_msgs::msg::PoseStamped_&lt;std::allocator&lt;void&gt; &gt;"/>
+      <input_port name="p4" type="geometry_msgs::msg::PoseStamped_&lt;std::allocator&lt;void&gt; &gt;"/>
+    </Decorator>
+    <Action ID="Nav2Pose">
+      <input_port name="goal" type="geometry_msgs::msg::PoseStamped_&lt;std::allocator&lt;void&gt; &gt;"/>
+    </Action>
+    <Action ID="Topics2Blackboard">
+      <output_port name="target_armor_id" type="std::string"/>
+      <output_port name="tracking" type="bool"/>
+      <output_port name="bullet_remaining_17mm" type="unsigned short"/>
+      <output_port name="red_outpost_hp" type="unsigned short"/>
+      <output_port name="blue_outpost_hp" type="unsigned short"/>
+      <output_port name="armor_id" type="unsigned char"/>
+      <output_port name="target_position" type="geometry_msgs::msg::PoseStamped_&lt;std::allocator&lt;void&gt; &gt;"/>
+      <output_port name="red_base_hp" type="unsigned short"/>
+      <output_port name="stage_remain_time" type="unsigned short"/>
+      <output_port name="game_progress" type="unsigned char"/>
+      <output_port name="current_hp" type="unsigned short"/>
+      <inout_port name="is_supplying" type="bool"/>
+    </Action>
+  </TreeNodesModel>
+</root>

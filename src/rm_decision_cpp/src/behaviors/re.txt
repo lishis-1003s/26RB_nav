@@ -1,0 +1,15 @@
+align_chassis.cpp 调整底盘朝向 *****
+anti_autoaim.cpp 速度过滤 
+attack.cpp 视觉追踪，根据目标点位置，在距离目标点一定距离的圆(正面120度)上生成一系列候选攻击位姿，然后根据障碍物信息（通过costmap或点云）选择障碍物最少的方向作为最终攻击位姿。视觉跟踪。
+chassis_type.cpp 底盘控制
+control_gimbal.cpp  控制云台朝向
+is_in_position.CPP  判断视觉目标是否在目标区域内（主要用于判断无敌工程，防御状态对于哨兵）
+is_robot_in.cpp    判断自身位置是否在目标区域内 区域划分 配合决策标志位
+nav2pose.CPP 将目标点发送到导航
+sentry_cmd.cpp 发布命令到/sentry_cmd
+spin.cpp 控制是否开启小陀螺
+topics2blackboard.cpp 相当于消息接口，订阅裁判系统+自瞄信息
+custume_types.cpp 消息类型转换，转成ros2
+tree_exec_node.CPP 行为树主要实现main
+posture_switching.cpp 姿态切换＋决策标志位
+决策标志位

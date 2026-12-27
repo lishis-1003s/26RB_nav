@@ -1,0 +1,1 @@
+ ros2 topic pub /running std_msgs/msg/Float32 "{data: 3.0}" --once

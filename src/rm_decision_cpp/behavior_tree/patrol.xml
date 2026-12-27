@@ -1,0 +1,438 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<root BTCPP_format="4" main_tree_to_execute="SentinelDecisionTree">
+
+  <BehaviorTree ID="RegionTree">
+    <KeepRunningUntilFailure>
+      <Sequence>
+        <ReactiveFallback name="ZoneController">
+          <IsRobotIn zone_name="flot">
+            <Script code="cmd_val:=4" />
+          </IsRobotIn>
+          <IsRobotIn zone_name="flotq">
+            <Script code="cmd_val:=3" />
+          </IsRobotIn>
+          <IsRobotIn zone_name="floth">
+            <Script code="cmd_val:=5" />
+          </IsRobotIn>
+          <IsRobotIn zone_name="output">
+            <Script code="cmd_val:=2" />
+          </IsRobotIn>
+          <IsRobotIn zone_name="fortress">
+            <Script code="cmd_val:=7"/>
+          </IsRobotIn>
+          <IsRobotIn zone_name="high">
+            <Script code="cmd_val:=6" />
+          </IsRobotIn>
+          <Script code="cmd_val := chassis_mode_val" />
+        </ReactiveFallback>
+        
+        <ChassisTypePublisher chassis_cmd="{cmd_val}"/>
+      </Sequence>
+    </KeepRunningUntilFailure>
+</BehaviorTree>
+
+  <BehaviorTree ID="SentinelDecisionTree">
+    <Sequence>
+      <Script code="is_supplying:=false;
+                             high_ground_done := false" />
+
+      <KeepRunningUntilFailure>
+        <ReactiveSequence name="MainLoop">
+          <Topics2Blackboard target_armor_id="{target_armor_id}"
+                             tracking="{tracking}"
+                             bullet_remaining_17mm="{bullet_remaining_17mm}"
+                             outpost_flag="{outpost_flag}"
+                             blue_outpost_hp="{blue_outpost_hp}"
+                             armor_id="{armor_id}"
+                             target_position="{target_position}"
+                             blue_base_hp="{blue_base_hp}"
+                             stage_remain_time="{stage_remain_time}"
+                             game_progress="{game_progress}"
+                             current_hp="{current_hp}"
+                             is_supplying="{is_supplying}"
+                             high_ground_done="{high_ground_done}"
+                             hero_trapezoid_flag="{hero_trapezoid_flag}"
+                             engineer_protection_flag="{engineer_protection_flag}"
+                             defensive_flag="{defensive_flag}"
+                             fortress_flag="{fortress_flag}"
+                             teamfight_flag="{teamfight_flag}"
+                             fight_flag="{fight_flag}"
+                             can_flag="{can_flag}"
+                             can2can_flag="{can2can_flag}"
+                             target_armor_id_num= "{target_armor_id_num}"
+                             is_target_in_dangerous_zone = "{is_target_in_dangerous_zone}"/>
+
+          <!-- <ForceSuccess>
+            <Sequence _while="game_progress == 4 ">
+              <Script code="already_triggered_protect := false" />
+            </Sequence>
+          </ForceSuccess> -->
+          <Script code="chassis_mode_val := 1" />
+
+          <Parallel failure_count="1" success_count="1" _while="game_progress == 4">
+            
+            <SubTree ID="RegionTree" chassis_mode_val="{chassis_mode_val}" _shared_blackboard="true"/>
+              <KeepRunningUntilFailure>
+                 <PostureSwitchingPublisher posture_cmd="{p_cmd}" decision_flag="{d_flag}"/>
+              </KeepRunningUntilFailure>
+            <ReactiveFallback name="DecisionMain">
+              
+              <ChassisTypePublisher chassis_cmd="9" _while="current_hp == 0"/>
+
+          <!-- <SequenceWithMemory name="SupplyLock">
+          <ScriptCondition code="(current_hp &lt; 200) || (is_supplying == true)"/>
+          
+          <Script code="is_supplying := true; chassis_mode_val := 1" />
+          
+          <Sequence>
+            <Script code="p_cmd:=1; d_flag:=2" />
+            <Nav2Pose goal="0.0,-3.0,0.0,0.0,0.0,0.0,1.0"/>
+            
+            <RetryUntilSuccessful num_attempts="10000">
+              <Sequence>
+                <ScriptCondition code="current_hp &gt; 399"/>
+                <Script code="p_cmd:=1; d_flag:=2" />
+                <Script code="is_supplying := false" />
+              </Sequence>
+            </RetryUntilSuccessful>
+          </Sequence>
+        </SequenceWithMemory> -->
+
+                  
+
+        <ReactiveFallback name="SupplyTrigger" _while="is_supplying == false">
+        <IsRobotIn zone_name="down">
+          <Sequence>
+            <Script code="p_cmd:=4; d_flag:=2" />
+            <ScriptCondition code="current_hp &lt;= 200"/>
+            <Script code="is_supplying := true" /> 
+          </Sequence>
+        </IsRobotIn>
+
+        <IsRobotIn zone_name="fortress">
+          <Sequence>
+            <Script code="p_cmd:=12; d_flag:=2" />
+            <ScriptCondition code="current_hp &lt;= 200"/>
+            <Script code="is_supplying := true" /> 
+          </Sequence>
+        </IsRobotIn>
+
+        <IsRobotIn zone_name="flotq">
+          <Sequence>
+            <Script code="p_cmd:=8; d_flag:=2" />
+            <ScriptCondition code="current_hp &lt;= 200"/>
+            <Script code="is_supplying := true" /> 
+          </Sequence>
+        </IsRobotIn>
+
+        <IsRobotIn zone_name="floth">
+          <Sequence>
+            <Script code="p_cmd:=8; d_flag:=2" />
+            <ScriptCondition code="current_hp &lt;= 200"/>
+            <Script code="is_supplying := true" /> 
+          </Sequence>
+        </IsRobotIn>
+
+        <IsRobotIn zone_name="flot">
+          <Sequence>
+            <Script code="p_cmd:=8; d_flag:=2" />
+            <ScriptCondition code="current_hp &lt;= 200"/>
+            <Script code="is_supplying := true" /> 
+          </Sequence>
+        </IsRobotIn>
+        
+        <IsRobotIn zone_name="higezone">
+          <Sequence>
+            <Script code="p_cmd:=8; d_flag:=2" />
+            <ScriptCondition code="current_hp &lt;= 210"/>
+            <Script code="is_supplying := true" />
+          </Sequence>
+        </IsRobotIn>
+      </ReactiveFallback>
+
+      <SequenceWithMemory name="SupplyExecution" _while="is_supplying == true">
+        <Nav2Pose goal="0.0,-3.0,0.0,0.0,0.0,0.0,1.0"/>
+        <RetryUntilSuccessful num_attempts="10000">
+          <Sequence>
+            <ScriptCondition code="current_hp > 399"/>
+            <Script code="is_supplying := false" /> </Sequence>
+        </RetryUntilSuccessful>
+      </SequenceWithMemory>
+
+        <SequenceWithMemory name="SupplyLock2">
+
+          <ScriptCondition code="(stage_remain_time &lt; 364 &amp;&amp; stage_remain_time &gt; 360) || (is_supplying == true)"/>
+          
+          <Script code="is_supplying := true; chassis_mode_val := 1" />
+          
+          <Sequence>
+            <Script code="p_cmd:=4; d_flag:=2" />
+            <Nav2Pose goal="0.0,-3.0,0.0,0.0,0.0,0.0,1.0"/>
+            
+            <RetryUntilSuccessful num_attempts="10000">
+              <Sequence>
+                <ScriptCondition code="current_hp &gt; 399"/>
+              
+                <Script code="p_cmd:=5; d_flag:=2" />
+                <Script code="is_supplying := false" />
+
+
+              </Sequence>
+            </RetryUntilSuccessful>
+          </Sequence>
+        </SequenceWithMemory>
+             
+<!-- 
+              <SequenceWithMemory name="SupplyLock">
+          <ScriptCondition code="(current_hp &lt; 100) || (is_supplying == true)"/>
+          
+          <Script code="is_supplying := true; chassis_mode_val := 1" />
+          
+          <Sequence>
+             <Nav2Pose goal="-0.78,1.49,0.0,0.0,0.0,0.0,1.0"/>
+            
+            <RetryUntilSuccessful num_attempts="10000">
+              <Sequence>
+                <ScriptCondition code="current_hp &gt; 399"/>
+                <Script code="is_supplying := false" />
+              </Sequence>
+            </RetryUntilSuccessful>
+          </Sequence>
+        </SequenceWithMemory> -->
+
+<!-- <前期决策：> 前一分半完成：打前哨 巡逻 补给-->
+    <ReactiveSequence name="EarlyPhase" _while="stage_remain_time &gt; 360 &amp;&amp;is_supplying == false">
+    <ReactiveFallback name="TaskPrioritySelector">
+
+        <Sequence name="AttackOutpost" _while="stage_remain_time &gt; 390 &amp;&amp; bullet_remaining_17mm &gt;100 &amp;&amp;outpost_flag ==0">
+            <Script code="p_cmd:=1; d_flag:=1" />
+            
+            <Nav2Pose goal="5.03,2.57,0.0,0.0,0.0,0.0,1.0"/>
+            <Script code="p_cmd:=1; d_flag:=1" />
+           
+        </Sequence>
+<!-- 
+         <Sequence  _while="(stage_remain_time &lt; 420 &amp;&amp; outpost_flag ==1 &amp;&amp; fight_flag ==1) || (stage_remain_time &lt; 390 &amp;&amp; fight_flag ==1) || (stage_remain_time &lt; 420 &amp;&amp; bullet_remaining_17mm &lt;100 &amp;&amp; fight_flag ==1)">
+            <Script code="p_cmd:=1; d_flag:=2" />
+             
+        </Sequence> -->
+        
+        <Sequence name="ProtectNav"  _while="(stage_remain_time &lt; 420 &amp;&amp; engineer_protection_flag == 1 &amp;&amp; outpost_flag ==1 &amp;&amp; fight_flag ==0) || (stage_remain_time &lt; 390 &amp;&amp; engineer_protection_flag == 1 &amp;&amp; fight_flag ==0) || (stage_remain_time &lt; 420 &amp;&amp; engineer_protection_flag == 1 &amp;&amp; bullet_remaining_17mm &lt;100 &amp;&amp; fight_flag ==0)">
+            
+             
+            <Nav2Pose goal="2.51,1.0,0.0,0.0,0.0,0.0,1.0"/>
+            <Script code="p_cmd:=2; d_flag:=4" />
+            <Nav2Pose goal="2.51,-2.0,0.0,0.0,0.0,0.0,1.0"/>
+             <Script code="p_cmd:=3; d_flag:=4" />
+        </Sequence>
+
+
+        <Sequence name="NormalPatrol" _while="(stage_remain_time &lt; 420 &amp;&amp; engineer_protection_flag == 0 &amp;&amp; outpost_flag ==1 &amp;&amp; fight_flag ==0) || (stage_remain_time &lt; 390 &amp;&amp; engineer_protection_flag == 0 &amp;&amp; fight_flag ==0) || (stage_remain_time &lt; 420 &amp;&amp; engineer_protection_flag == 0 &amp;&amp; bullet_remaining_17mm &lt;100 &amp;&amp; fight_flag ==0) ">
+                
+                <Nav2Pose goal="3.51,1.39,0.0,0.0,0.0,0.0,1.0"/>
+                <Script code="p_cmd:=2; d_flag:=3" />
+                <Nav2Pose goal="1.98,-1.29,0.0,0.0,0.0,0.0,1.0"/>
+                <Script code="p_cmd:=2; d_flag:=3" />
+                <Nav2Pose goal="3.29,-2.66,0.0,0.0,0.0,0.0,1.0"/>
+                <Script code="p_cmd:=3; d_flag:=3" />
+                 
+        </Sequence>
+
+    </ReactiveFallback>
+    </ReactiveSequence>
+
+
+<!-- <fight==1 > -->
+              
+    <ReactiveSequence _while="(fight_flag ==1) &amp;&amp; (stage_remain_time &lt; 390)">
+        
+        <Inverter>
+          <Fallback>
+          <IsRobotIn zone_name="flot" >
+          <AlwaysSuccess></AlwaysSuccess>
+        </IsRobotIn>
+      
+        <IsRobotIn zone_name="flotq" >
+          <AlwaysSuccess></AlwaysSuccess>
+        </IsRobotIn>
+    
+        <IsRobotIn zone_name="floth" >
+        <AlwaysSuccess></AlwaysSuccess>
+        </IsRobotIn>
+          </Fallback>
+        </Inverter>
+
+        <Sequence >
+            <Script code="p_cmd:=1; d_flag:=2" />
+            <PostureSwitchingPublisher posture_cmd="{p_cmd}" decision_flag="{d_flag}"/>
+        </Sequence>
+        
+    </ReactiveSequence>
+
+<!-- <can_flag 30% / can2can_flag 0% > -->
+        <ReactiveSequence _while="stage_remain_time &lt;= 360  &amp;&amp;is_supplying == false ">
+          <ReactiveFallback>
+          <!-- <****> -->    
+               
+            <!-- <底盘能量高于30% -->
+            <Sequence _while="can_flag== 1  ">
+              <ReactiveFallback>
+
+                    <!-- <敌方两台车越过线，触发防守：是否上堡垒> -->
+                    <Sequence _while="denfensive_flag == 1">
+                       <Script code="p_cmd:=9; d_flag:=6" />
+                        <SequenceWithMemory name="nav2defensive_once">
+                        <ScriptCondition code="high_ground_done == false"/>
+                        <Sequence>
+                            <Script code="high_ground_done := true" />
+                            <Script code="p_cmd:=9; d_flag:=6" />
+                            <Nav2Pose goal="0.0,-3.0,0.0,0.0,0.0,0.0,1.0"/>
+                        </Sequence>
+                        </SequenceWithMemory>
+                    <ReactiveFallback>
+                      <!-- 堡垒被占领 navto三点巡逻-->
+                      <Sequence _while="fortress_flag==1">
+                        
+                         
+                      <Nav2Pose goal="1.44,-0.6,0.0,0.0,0.0,0.0,1.0"/>
+                      <Script code="p_cmd:=2; d_flag:=6" />
+                       <Nav2Pose goal="1.44,1.0,0.0,0.0,0.0,0.0,1.0"/>
+                       <Script code="p_cmd:=3; d_flag:=6" />
+                       <Nav2Pose goal="1.44,-0.6,0.0,0.0,0.0,0.0,1.0"/>
+                      </Sequence>
+                      <!-- 堡垒无人占领 ，占领堡垒-->
+                      <Sequence _while="fortress_flag==0">
+                        <Script code="p_cmd:=10; d_flag:=6" />
+                         
+                        <Nav2Pose goal="1.51,-1.20,0.0,0.0,0.0,0.0,1.0"/>
+                      </Sequence>
+                    </ReactiveFallback>
+                  </Sequence>
+
+                  <!-- <我方两台车越线 navto前哨巡逻> -->
+                  <Sequence _while="teamfight_flag == 1 &amp;&amp; defensive_flag ==0  ">
+                    <Script code="p_cmd:=3; d_flag:=7" />
+                     
+                    <Nav2Pose goal="9.25,3.72,0.0,0.0,0.0,0.0,1.0"/>
+                    <Nav2Pose goal="8.50,2.0,0.0,0.0,0.0,0.0,1.0"/>
+                   <Nav2Pose goal="9.25,0.98,0.0,0.0,0.0,0.0,1.0"/>
+                    <Script code="p_cmd:=3; d_flag:=7" />
+                     
+                  </Sequence>
+
+                  <!-- <保护英雄吊射> -->
+                  <Sequence _while="hero_trapezoid_flag == 1 &amp;&amp; teamfight_flag == 0 &amp;&amp; defensive_flag ==0  ">
+                    <Script code="p_cmd:=1; d_flag:=8" />
+                     
+                    <Nav2Pose goal="7.21,2.43,0.0,0.0,0.0,0.0,1.0"/>
+                    <Script code="p_cmd:=2; d_flag:=8" />
+                     
+                  </Sequence>
+
+                  <!-- <守家> -->
+                  <Sequence _while="blue_base_hp &lt;= 2100 &amp;&amp;hero_trapezoid_flag == 0 &amp;&amp; teamfight_flag == 0 &amp;&amp; defensive_flag ==0 ">
+                    <ReactiveFallback>
+                      <!-- 堡垒被占领 navto三点巡逻-->
+                      <Sequence _while="fortress_flag==1">
+                        <Script code="p_cmd:=3; d_flag:=11" />
+                         
+                        <Nav2Pose goal="1.44,-0.6,0.0,0.0,0.0,0.0,1.0"/>
+           
+                       <Nav2Pose goal="1.44,1.0,0.0,0.0,0.0,0.0,1.0"/>
+                       
+                         
+                      </Sequence>
+                      <!-- 堡垒无人占领 ，占领堡垒-->
+                      <Sequence _while="fortress_flag==0">
+                        <Script code="p_cmd:=1; d_flag:=10" />
+                         
+                        <Nav2Pose goal="1.51,-1.20,0.0,0.0,0.0,0.0,1.0"/>
+                        <Script code="p_cmd:=2; d_flag:=2" />
+                         
+                      </Sequence>
+                    </ReactiveFallback>
+                  </Sequence>
+
+                  <Sequence _while="blue_base_hp &gt;= 2100 &amp;&amp;hero_trapezoid_flag == 0 &amp;&amp; teamfight_flag == 0 &amp;&amp; defensive_flag ==0  ">
+                      
+                        <Nav2Pose goal="7.06,2.69,0.0,0.0,0.0,0.0,1.0"/>
+                        <Script code="p_cmd:=6; d_flag:=5" />
+                         
+                        <Nav2Pose goal="5.77,0.75,0.0,0.0,0.0,0.0,1.0"/>
+                        <Script code="p_cmd:=6; d_flag:=5" />
+                         
+                        <Nav2Pose goal="5.77,-2.98,0.0,0.0,0.0,0.0,1.0"/>
+                        <Script code="p_cmd:=7; d_flag:=5" />
+                         <Nav2Pose goal="7.06,2.69,0.0,0.0,0.0,0.0,1.0"/>
+                  </Sequence>
+
+              </ReactiveFallback>
+            </Sequence>
+            <!-- <****> -->
+
+              <!-- <底盘能量低于30%> -->
+              <Sequence _while="can_flag == 0 &amp;&amp; can2can_flag == 1  ">
+                <ReactiveFallback>
+                    <!-- 堡垒被占领 navto三点巡逻-->
+                    <Sequence _while="fortress_flag==1">
+                      <Script code="p_cmd:=3; d_flag:=11" />
+                       
+                      <Nav2Pose goal="1.44,-0.6,0.0,0.0,0.0,0.0,1.0"/>
+           
+                       <Nav2Pose goal="1.44,1.0,0.0,0.0,0.0,0.0,1.0"/>
+                       <Nav2Pose goal="2.04,-1.80,0.0,0.0,0.0,0.0,1.0"/>
+                       
+                    </Sequence>
+                    <!-- 堡垒无人占领 ，占领堡垒-->
+                    <Sequence _while="fortress_flag==0">
+                      <Script code="p_cmd:=11; d_flag:=10" />
+                       
+                      <Nav2Pose goal="1.51,-1.20,0.0,0.0,0.0,0.0,1.0"/>
+                      <Script code="p_cmd:=11; d_flag:=10" />
+                       
+                    </Sequence>
+                </ReactiveFallback>
+              </Sequence>
+              <!-- <****> -->
+
+              <!-- <底盘能量即将耗尽> -->
+              <Sequence _while="can_flag == 1 &amp;&amp; can2can_flag == 0  ">
+                <ReactiveFallback>
+                    <!-- 堡垒被占领,navto基地巡逻-->
+                    <Sequence _while="fortress_flag==1">
+                      
+                       
+                      <Nav2Pose goal="1.44,-0.6,0.0,0.0,0.0,0.0,1.0"/>
+                        <Script code="p_cmd:=2; d_flag:=11" />
+                       <Nav2Pose goal="1.44,1.0,0.0,0.0,0.0,0.0,1.0"/>
+                       <Script code="p_cmd:=3; d_flag:=11" />
+                       <Nav2Pose goal="1.44,-0.6,0.0,0.0,0.0,0.0,1.0"/>
+                       
+                    </Sequence>
+                    <!-- 堡垒无人占领 ，占领堡垒-->
+                    <Sequence _while="fortress_flag==0">
+                      <Script code="p_cmd:=11; d_flag:=10" />
+                       
+                      <Nav2Pose goal="1.51,-1.20,0.0,0.0,0.0,0.0,1.0"/>
+                      <Script code="p_cmd:=2; d_flag:=10" />
+                       
+                    </Sequence>
+                </ReactiveFallback>
+              </Sequence>
+              <!-- <****> -->
+                 
+          </ReactiveFallback>
+        </ReactiveSequence>
+<!-- <> -->
+
+            </ReactiveFallback>
+          </Parallel> 
+        </ReactiveSequence> 
+      </KeepRunningUntilFailure>
+    </Sequence>
+  </BehaviorTree>
+
+  <TreeNodesModel>
+
+    </TreeNodesModel>
+</root>

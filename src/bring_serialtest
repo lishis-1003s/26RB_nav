@@ -1,0 +1,24 @@
+ros2 launch bringup_launch slam_launch.py # 同步建图驱动 导航前必须驱动//后续作修改
+ros2 launch #导航驱动
+
+#测试数据 坐标
+ros2 run tf2_ros static_transform_publisher 0 0 0.5 1 0 0 0 base_link livox_frame #坐标转换 有时候会出现问题？？
+
+# 临时解决方案（每次重启后失效）
+sudo chmod 666 /dev/ttyUSB0
+
+# 永久解决方案（需重启）
+sudo usermod -aG dialout $USER
+
+#串口通信部分 cd串口工作空间
+ros2 run base_py serial_base_n --ros-args --log-level debug #debug 调试 反馈
+#串口测试数据 x=0.6 y = 0 z= 0.2  
+ros2 topic pub /cmd_vel geometry_msgs/msg/Twist "{linear: {x: 0.6}, angular: {z: 0.2}}" -1
+
+socat -d -d pty,raw,echo=0 pty,raw,echo=0 #生成虚拟串口 
+hexdump -C < /dev/pts/11 #需要动态修改
+
+
+sudo tcpdump -i any udp port 56000 -n -c20
+
+sudo ip addr add 192.168.2.50/24 dev enp86s0
